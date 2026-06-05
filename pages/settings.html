@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>RetailPOS — Settings</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="brand"><i class="ti ti-building-store" style="color:#0f9d8a;font-size:22px"></i><span>RetailPOS</span></div><div class="sub">General Store System</div></div>
+    <div id="sidebar-nav" style="flex:1"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-user"><div class="sidebar-avatar" id="sidebar-avatar">?</div><div class="sidebar-user-info"><div class="name" id="sidebar-name">Loading…</div><span id="sidebar-role"></span></div></div>
+      <button onclick="Layout.logout()" class="btn ghost" style="width:100%;margin-top:10px;color:rgba(255,255,255,0.5);font-size:12px;justify-content:center"><i class="ti ti-logout"></i>Sign Out</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title" id="page-title">Settings</span></div>
+    <div class="content">
+      <div class="settings-layout">
+        <div class="settings-nav">
+          <div class="s-item active" onclick="showPanel('store',this)"><i class="ti ti-building-store"></i>Store Info</div>
+          <div class="s-item" onclick="showPanel('tax',this)"><i class="ti ti-receipt-tax"></i>Tax & GST</div>
+          <div class="s-item" onclick="showPanel('pins',this)" data-role="admin"><i class="ti ti-lock"></i>PIN Codes</div>
+          <div class="s-item" onclick="showPanel('alerts',this)" data-role="admin,manager"><i class="ti ti-bell"></i>Email Alerts</div>
+          <div class="s-item" onclick="showPanel('data',this)" data-role="admin"><i class="ti ti-database"></i>Data & Backup</div>
+          <div class="s-item" onclick="showPanel('receipt',this)"><i class="ti ti-printer"></i>Receipt</div>
+        </div>
+        <div>
+          <!-- STORE INFO -->
+          <div class="settings-panel active" id="panel-store">
+            <div class="settings-section">
+              <h4><i class="ti ti-building-store" style="margin-right:6px;color:var(--accent)"></i>Store Information</h4>
+              <div class="form-row">
+                <div class="form-group"><label>Store Name</label><input type="text" id="s-name" placeholder="My Store"></div>
+                <div class="form-group"><label>NTN Number</label><input type="text" id="s-ntn" placeholder="1234567-8"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>Phone</label><input type="tel" id="s-phone" placeholder="+92 21 0000000"></div>
+                <div class="form-group"><label>Email</label><input type="email" id="s-email" placeholder="store@example.com"></div>
+              </div>
+              <div class="form-group"><label>Address</label><textarea id="s-address" rows="2" placeholder="Full store address"></textarea></div>
+              <button class="btn primary" onclick="saveStore()"><i class="ti ti-device-floppy"></i>Save Store Info</button>
+            </div>
+          </div>
+
+          <!-- TAX -->
+          <div class="settings-panel" id="panel-tax">
+            <div class="settings-section">
+              <h4><i class="ti ti-receipt-tax" style="margin-right:6px;color:var(--accent)"></i>Tax Configuration</h4>
+              <div class="form-row">
+                <div class="form-group"><label>GST Rate (%)</label><input type="number" id="s-gst" placeholder="17" min="0" max="100"></div>
+                <div class="form-group"><label>Low Stock Alert Threshold</label><input type="number" id="s-threshold" placeholder="10" min="1"></div>
+              </div>
+              <button class="btn primary" onclick="saveTax()"><i class="ti ti-device-floppy"></i>Save</button>
+            </div>
+          </div>
+
+          <!-- PINS -->
+          <div class="settings-panel" id="panel-pins">
+            <div class="settings-section">
+              <h4><i class="ti ti-lock" style="margin-right:6px;color:var(--accent)"></i>Change PIN Codes</h4>
+              <p style="font-size:12px;color:var(--muted);margin-bottom:16px">PINs must be exactly 4 digits.</p>
+              <div class="form-row-3">
+                <div class="form-group"><label>Admin PIN</label><input type="password" id="pin-admin" placeholder="••••" maxlength="4"></div>
+                <div class="form-group"><label>Manager PIN</label><input type="password" id="pin-manager" placeholder="••••" maxlength="4"></div>
+                <div class="form-group"><label>Cashier PIN</label><input type="password" id="pin-cashier" placeholder="••••" maxlength="4"></div>
+              </div>
+              <button class="btn primary" onclick="savePins()"><i class="ti ti-device-floppy"></i>Save PINs</button>
+            </div>
+          </div>
+
+          <!-- ALERTS -->
+          <div class="settings-panel" id="panel-alerts">
+            <div class="settings-section">
+              <h4><i class="ti ti-bell" style="margin-right:6px;color:var(--accent)"></i>Email Alerts via EmailJS</h4>
+              <p style="font-size:12px;color:var(--muted);margin-bottom:16px">Free at <a href="https://www.emailjs.com" target="_blank" style="color:var(--accent)">emailjs.com</a> — 200 emails/month free. No server needed.</p>
+              <div class="form-group"><label>EmailJS Service ID</label><input type="text" id="s-ejs-service" placeholder="service_xxxxxxx"></div>
+              <div class="form-group"><label>EmailJS Template ID</label><input type="text" id="s-ejs-template" placeholder="template_xxxxxxx"></div>
+              <div class="form-group"><label>EmailJS Public Key</label><input type="text" id="s-ejs-key" placeholder="Your public key"></div>
+              <div class="form-group"><label>Alert Recipient Email</label><input type="email" id="s-alert-email" placeholder="manager@store.com"></div>
+              <div style="display:flex;gap:8px">
+                <button class="btn primary" onclick="saveAlerts()"><i class="ti ti-device-floppy"></i>Save</button>
+                <button class="btn" onclick="testAlert()"><i class="ti ti-send"></i>Send Test</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DATA & BACKUP -->
+          <div class="settings-panel" id="panel-data">
+            <div class="settings-section">
+              <h4><i class="ti ti-database" style="margin-right:6px;color:var(--accent)"></i>Data Backup & Restore</h4>
+              <p style="font-size:12px;color:var(--muted);margin-bottom:20px">All data is stored in this browser's localStorage. Export regularly to avoid data loss. Import on a new device to migrate.</p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+                <div style="background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius);padding:18px;text-align:center">
+                  <i class="ti ti-download" style="font-size:32px;color:var(--accent);display:block;margin-bottom:8px"></i>
+                  <div style="font-size:13px;font-weight:500;margin-bottom:4px">Export Backup</div>
+                  <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Downloads all data as a JSON file</div>
+                  <button class="btn primary" onclick="exportData()"><i class="ti ti-download"></i>Export JSON</button>
+                </div>
+                <div style="background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius);padding:18px;text-align:center">
+                  <i class="ti ti-upload" style="font-size:32px;color:var(--blue);display:block;margin-bottom:8px"></i>
+                  <div style="font-size:13px;font-weight:500;margin-bottom:4px">Import Backup</div>
+                  <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Restore from a previously exported file</div>
+                  <label class="btn" style="cursor:pointer"><i class="ti ti-upload"></i>Import JSON<input type="file" accept=".json" onchange="importData(this)" style="display:none"></label>
+                </div>
+              </div>
+              <div class="settings-section" style="margin-bottom:0;border-color:var(--red-lt);background:var(--red-lt)">
+                <h4 style="color:var(--red)"><i class="ti ti-alert-triangle" style="margin-right:6px"></i>Danger Zone</h4>
+                <p style="font-size:12px;color:var(--red);margin-bottom:12px">This will permanently delete ALL data including products, sales, and customers.</p>
+                <button class="btn danger" onclick="clearAllData()"><i class="ti ti-trash"></i>Clear All Data</button>
+              </div>
+            </div>
+            <div class="settings-section" style="margin-top:16px">
+              <h4>Storage Usage</h4>
+              <div id="storage-usage" style="margin-top:8px"></div>
+            </div>
+          </div>
+
+          <!-- RECEIPT -->
+          <div class="settings-panel" id="panel-receipt">
+            <div class="settings-section">
+              <h4><i class="ti ti-printer" style="margin-right:6px;color:var(--accent)"></i>Receipt Customization</h4>
+              <div class="form-group"><label>Receipt Header</label><textarea id="s-receipt-header" rows="2" placeholder="Thank you for shopping!"></textarea></div>
+              <div class="form-group"><label>Receipt Footer</label><textarea id="s-receipt-footer" rows="2" placeholder="Returns accepted within 7 days with receipt."></textarea></div>
+              <div style="display:flex;gap:8px">
+                <button class="btn primary" onclick="saveReceipt()"><i class="ti ti-device-floppy"></i>Save</button>
+                <button class="btn" onclick="printTest()"><i class="ti ti-printer"></i>Print Test</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="../js/firebase-config.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/products.js"></script>
+<script src="../js/reports.js"></script>
+
+<script>
+Layout.init('settings','Settings');
+Layout.onReady((u,profile)=>{
+  loadSettings();
+  if(document.getElementById('panel-data').classList.contains('active')||true) showStorageUsage();
+});
+
+function showPanel(id,el){
+  document.querySelectorAll('.settings-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.s-item').forEach(i=>i.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='data')showStorageUsage();
+}
+
+function loadSettings(){
+  const s=DB.getSettings();
+  if(s.storeName) document.getElementById('s-name').value=s.storeName;
+  if(s.ntn) document.getElementById('s-ntn').value=s.ntn;
+  if(s.storePhone) document.getElementById('s-phone').value=s.storePhone;
+  if(s.storeEmail) document.getElementById('s-email').value=s.storeEmail;
+  if(s.storeAddress) document.getElementById('s-address').value=s.storeAddress;
+  if(s.gst) document.getElementById('s-gst').value=s.gst;
+  if(s.lowThreshold) document.getElementById('s-threshold').value=s.lowThreshold;
+  if(s.ejsService) document.getElementById('s-ejs-service').value=s.ejsService;
+  if(s.ejsTemplate) document.getElementById('s-ejs-template').value=s.ejsTemplate;
+  if(s.ejsKey) document.getElementById('s-ejs-key').value=s.ejsKey;
+  if(s.alertEmail) document.getElementById('s-alert-email').value=s.alertEmail;
+  if(s.receiptHeader) document.getElementById('s-receipt-header').value=s.receiptHeader;
+  if(s.receiptFooter) document.getElementById('s-receipt-footer').value=s.receiptFooter;
+}
+
+function saveStore(){
+  DB.setSetting('storeName',   document.getElementById('s-name').value);
+  DB.setSetting('ntn',         document.getElementById('s-ntn').value);
+  DB.setSetting('storePhone',  document.getElementById('s-phone').value);
+  DB.setSetting('storeEmail',  document.getElementById('s-email').value);
+  DB.setSetting('storeAddress',document.getElementById('s-address').value);
+  Toast.success('Store info saved');
+}
+
+function saveTax(){
+  DB.setSetting('gst',          parseFloat(document.getElementById('s-gst').value)||17);
+  DB.setSetting('lowThreshold', parseInt(document.getElementById('s-threshold').value)||10);
+  Toast.success('Tax settings saved');
+}
+
+function savePins(){
+  const a=document.getElementById('pin-admin').value;
+  const m=document.getElementById('pin-manager').value;
+  const c=document.getElementById('pin-cashier').value;
+  if([a,m,c].some(p=>p&&p.length!==4)){Toast.error('PINs must be exactly 4 digits');return;}
+  const current=DB.getSetting('pins',{admin:'1234',manager:'5678',cashier:'9012'});
+  DB.setSetting('pins',{admin:a||current.admin,manager:m||current.manager,cashier:c||current.cashier});
+  document.getElementById('pin-admin').value='';document.getElementById('pin-manager').value='';document.getElementById('pin-cashier').value='';
+  Toast.success('PINs updated');
+}
+
+function saveAlerts(){
+  DB.setSetting('ejsService', document.getElementById('s-ejs-service').value);
+  DB.setSetting('ejsTemplate',document.getElementById('s-ejs-template').value);
+  DB.setSetting('ejsKey',     document.getElementById('s-ejs-key').value);
+  DB.setSetting('alertEmail', document.getElementById('s-alert-email').value);
+  Toast.success('Alert settings saved');
+}
+
+async function testAlert(){
+  const key=document.getElementById('s-ejs-key').value;
+  const service=document.getElementById('s-ejs-service').value;
+  const template=document.getElementById('s-ejs-template').value;
+  const email=document.getElementById('s-alert-email').value;
+  if(!key||!service||!template||!email){Toast.error('Fill all EmailJS fields first');return;}
+  try{
+    emailjs.init(key);
+    await emailjs.send(service,template,{to_email:email,to_name:'Store Manager',item_list:'• Test Item — 3 units left',item_count:'1',date:new Date().toLocaleDateString('en-PK')});
+    Toast.success('Test alert sent to '+email);
+  }catch(e){Toast.error('EmailJS error: '+(e.text||e.message));}
+}
+
+function saveReceipt(){
+  DB.setSetting('receiptHeader',document.getElementById('s-receipt-header').value);
+  DB.setSetting('receiptFooter',document.getElementById('s-receipt-footer').value);
+  Toast.success('Receipt settings saved');
+}
+
+function printTest(){
+  const sale={orderRef:'#TEST',items:[{name:'Test Product',qty:2,price:500,subtotal:1000}],subtotal:1000,tax:170,discount:0,total:1170,paymentMethod:'Cash',cashierName:'Admin',createdAt:{toDate:()=>new Date()}};
+  Reports.printReceipt(sale);
+}
+
+// ── DATA BACKUP ────────────────────────────────────────────
+function exportData(){
+  const data=DB.exportAll();
+  data._exportedAt=new Date().toISOString();
+  data._version='1.0';
+  const json=JSON.stringify(data,null,2);
+  const a=document.createElement('a');
+  a.href='data:application/json;charset=utf-8,'+encodeURIComponent(json);
+  a.download='retailpos_backup_'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  Toast.success('Backup exported');
+}
+
+function importData(input){
+  const file=input.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=async e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(!data.products&&!data.sales){Toast.error('Invalid backup file');return;}
+      const ok=await confirmDialog('This will REPLACE all current data with the backup. Are you sure?');
+      if(!ok)return;
+      DB.importAll(data);
+      Toast.success('Data restored successfully');
+      setTimeout(()=>location.reload(),1000);
+    }catch(err){Toast.error('Failed to parse backup file');}
+  };
+  r.readAsText(file);
+  input.value='';
+}
+
+async function clearAllData(){
+  const ok=await confirmDialog('DELETE ALL DATA? This cannot be undone. Export a backup first!');
+  if(!ok)return;
+  const ok2=await confirmDialog('Are you absolutely sure? All products, sales, and customers will be gone.');
+  if(!ok2)return;
+  ['products','sales','customers','users'].forEach(c=>localStorage.removeItem('rpos_'+c));
+  localStorage.removeItem('rpos_settings');
+  Toast.success('All data cleared');
+  setTimeout(()=>window.location.href='../index.html',1500);
+}
+
+function showStorageUsage(){
+  const el=document.getElementById('storage-usage');
+  if(!el)return;
+  const cols=['products','sales','customers','users','settings'];
+  let total=0;
+  const rows=cols.map(c=>{
+    const raw=localStorage.getItem('rpos_'+c)||'';
+    const kb=(raw.length/1024).toFixed(1);
+    total+=raw.length;
+    const count=c==='settings'?'—':JSON.parse(raw||'[]').length;
+    return`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--border);font-size:12px"><span style="text-transform:capitalize">${c}</span><span style="color:var(--muted)">${count} records · ${kb} KB</span></div>`;
+  }).join('');
+  const totalKB=(total/1024).toFixed(1);
+  const pct=Math.min(100,(total/(5*1024*1024)*100)).toFixed(1);
+  el.innerHTML=rows+`<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px"><span>Total Used</span><span style="font-weight:500">${totalKB} KB of ~5 MB</span></div><div style="height:8px;background:var(--border);border-radius:10px;overflow:hidden"><div style="height:100%;background:${pct>80?'var(--red)':pct>50?'var(--amber)':'var(--accent)'};width:${pct}%;border-radius:10px;transition:width .5s"></div></div><div style="font-size:11px;color:var(--muted);margin-top:4px">${pct}% of available browser storage used</div></div>`;
+}
+</script>
+</body>
+</html>

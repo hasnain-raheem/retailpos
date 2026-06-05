@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>RetailPOS — Reports</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/main.css">
+<style>
+.report-tabs{display:flex;gap:8px;margin-bottom:22px;border-bottom:0.5px solid var(--border);padding-bottom:0}
+.r-tab{padding:9px 18px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;font-weight:500;color:var(--muted);border:0.5px solid transparent;border-bottom:none;margin-bottom:-1px;transition:all .15s}
+.r-tab:hover{color:var(--text)}
+.r-tab.active{background:var(--surface);border-color:var(--border);color:var(--accent)}
+.r-panel{display:none}.r-panel.active{display:block}
+.date-range{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px;padding:14px 18px;background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius)}
+.date-range label{font-size:12px;color:var(--muted);font-weight:500}
+.date-range input[type=date]{padding:6px 10px;border:0.5px solid var(--border);border-radius:7px;font-size:13px;outline:none;background:var(--surface)}
+.date-range input[type=date]:focus{border-color:var(--accent)}
+.quick-range{display:flex;gap:6px}
+.qr-btn{padding:5px 12px;border-radius:20px;border:0.5px solid var(--border);background:var(--surface);cursor:pointer;font-size:12px;color:var(--muted);transition:all .15s}
+.qr-btn:hover,.qr-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.pay-breakdown{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pay-badge{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;background:var(--bg);border:0.5px solid var(--border);font-size:12px}
+.bar-chart-wrap{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:18px}
+.bar-chart-wrap h4{font-size:13px;font-weight:500;margin-bottom:16px}
+.tx-table-wrap{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.tx-table-wrap h4{font-size:13px;font-weight:500;padding:16px 18px;border-bottom:0.5px solid var(--border)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="brand"><i class="ti ti-building-store" style="color:#0f9d8a;font-size:22px"></i><span>RetailPOS</span></div><div class="sub">General Store System</div></div>
+    <div id="sidebar-nav" style="flex:1"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-user"><div class="sidebar-avatar" id="sidebar-avatar">?</div><div class="sidebar-user-info"><div class="name" id="sidebar-name">Loading…</div><span id="sidebar-role"></span></div></div>
+      <button onclick="Layout.logout()" class="btn ghost" style="width:100%;margin-top:10px;color:rgba(255,255,255,0.5);font-size:12px;justify-content:center"><i class="ti ti-logout"></i>Sign Out</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="page-title">Reports</span>
+      <div style="display:flex;gap:8px" id="export-btns">
+        <button class="btn" onclick="exportPDF()"><i class="ti ti-file-type-pdf"></i>Export PDF</button>
+        <button class="btn" onclick="exportCSV()"><i class="ti ti-download"></i>Export CSV</button>
+      </div>
+    </div>
+    <div class="content">
+      <div class="report-tabs">
+        <div class="r-tab active" onclick="switchTab('daily',this)"><i class="ti ti-calendar-day" style="margin-right:5px"></i>Daily</div>
+        <div class="r-tab" onclick="switchTab('range',this)"><i class="ti ti-calendar-stats" style="margin-right:5px"></i>Custom Range</div>
+        <div class="r-tab" onclick="switchTab('monthly',this)"><i class="ti ti-calendar" style="margin-right:5px"></i>Monthly</div>
+      </div>
+
+      <!-- DAILY PANEL -->
+      <div class="r-panel active" id="panel-daily">
+        <div class="date-range">
+          <label>Date</label>
+          <input type="date" id="daily-date">
+          <div class="quick-range">
+            <button class="qr-btn active" onclick="setDailyQuick('today',this)">Today</button>
+            <button class="qr-btn" onclick="setDailyQuick('yesterday',this)">Yesterday</button>
+          </div>
+          <button class="btn primary" style="margin-left:auto" onclick="loadDaily()"><i class="ti ti-refresh"></i>Load</button>
+        </div>
+        <div class="kpi-row" id="daily-kpis"></div>
+        <div class="bar-chart-wrap">
+          <h4>Hourly Sales</h4>
+          <div class="bar-chart" id="hourly-chart" style="height:120px"></div>
+        </div>
+        <div class="tx-table-wrap">
+          <h4>Transactions</h4>
+          <table class="data-table">
+            <thead><tr><th>Order #</th><th>Time</th><th>Items</th><th>Customer</th><th>Payment</th><th>Discount</th><th>Total</th><th>Receipt</th></tr></thead>
+            <tbody id="daily-tx-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RANGE PANEL -->
+      <div class="r-panel" id="panel-range">
+        <div class="date-range">
+          <label>From</label><input type="date" id="range-from">
+          <label>To</label><input type="date" id="range-to">
+          <div class="quick-range">
+            <button class="qr-btn" onclick="setRangeQuick('week',this)">This Week</button>
+            <button class="qr-btn" onclick="setRangeQuick('month',this)">This Month</button>
+            <button class="qr-btn" onclick="setRangeQuick('last30',this)">Last 30 Days</button>
+          </div>
+          <button class="btn primary" style="margin-left:auto" onclick="loadRange()"><i class="ti ti-refresh"></i>Load</button>
+        </div>
+        <div class="kpi-row" id="range-kpis"></div>
+        <div class="bar-chart-wrap"><h4 id="range-chart-title">Daily Revenue</h4><div class="bar-chart" id="range-chart" style="height:120px"></div></div>
+        <div class="tx-table-wrap">
+          <h4>Transactions</h4>
+          <table class="data-table">
+            <thead><tr><th>Order #</th><th>Date</th><th>Items</th><th>Payment</th><th>Total</th><th>Receipt</th></tr></thead>
+            <tbody id="range-tx-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- MONTHLY PANEL -->
+      <div class="r-panel" id="panel-monthly">
+        <div class="date-range">
+          <label>Year</label>
+          <select id="monthly-year" style="padding:6px 10px;border:0.5px solid var(--border);border-radius:7px;font-size:13px;background:var(--surface)"></select>
+          <button class="btn primary" style="margin-left:auto" onclick="loadMonthly()"><i class="ti ti-refresh"></i>Load</button>
+        </div>
+        <div class="kpi-row" id="monthly-kpis"></div>
+        <div class="bar-chart-wrap"><h4>Monthly Revenue</h4><div class="bar-chart" id="monthly-chart" style="height:140px"></div></div>
+        <div class="tx-table-wrap">
+          <h4>Monthly Breakdown</h4>
+          <table class="data-table">
+            <thead><tr><th>Month</th><th>Revenue</th><th>Orders</th><th>Avg Order</th><th>Best Day</th></tr></thead>
+            <tbody id="monthly-breakdown-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="../js/firebase-config.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/sales.js"></script>
+<script src="../js/reports.js"></script>
+<script>
+let activeTab='daily', currentSales=[], currentMonthlyData=[];
+
+Layout.init('reports','Reports');
+Layout.onReady(()=>{
+  initDates();
+  loadDaily();
+  populateYears();
+});
+
+function initDates(){
+  const today=new Date().toISOString().slice(0,10);
+  document.getElementById('daily-date').value=today;
+  const weekAgo=new Date();weekAgo.setDate(weekAgo.getDate()-7);
+  document.getElementById('range-from').value=weekAgo.toISOString().slice(0,10);
+  document.getElementById('range-to').value=today;
+}
+
+function populateYears(){
+  const sel=document.getElementById('monthly-year');
+  const now=new Date().getFullYear();
+  for(let y=now;y>=now-4;y--){
+    const o=document.createElement('option');o.value=y;o.textContent=y;sel.appendChild(o);
+  }
+}
+
+function switchTab(tab,el){
+  activeTab=tab;
+  document.querySelectorAll('.r-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.r-panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-'+tab).classList.add('active');
+}
+
+// ── DAILY ──────────────────────────────────────────────────
+function setDailyQuick(type,el){
+  document.querySelectorAll('#panel-daily .qr-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  const d=new Date();
+  if(type==='yesterday')d.setDate(d.getDate()-1);
+  document.getElementById('daily-date').value=d.toISOString().slice(0,10);
+  loadDaily();
+}
+
+async function loadDaily(){
+  const ds=document.getElementById('daily-date').value;
+  if(!ds)return;
+  const from=new Date(ds);from.setHours(0,0,0,0);
+  const to=new Date(ds);to.setHours(23,59,59,999);
+  showLoading('daily-tx-body',8);
+  currentSales=await SalesService.getByRange(from,to);
+  renderKPIs('daily-kpis',currentSales);
+  renderHourlyChart(currentSales);
+  renderTxTable('daily-tx-body',currentSales,'daily');
+}
+
+function renderHourlyChart(sales){
+  const hours=Array(24).fill(0);
+  sales.forEach(s=>{const t=s.createdAt?.toDate?s.createdAt.toDate():new Date();hours[t.getHours()]+=(s.total||0);});
+  const max=Math.max(...hours,1);
+  const el=document.getElementById('hourly-chart');
+  el.innerHTML=hours.map((v,h)=>`<div class="bar-col" style="min-width:0">
+    <div class="bar-fill" style="height:${Math.round(v/max*100)}%;min-height:2px" title="PKR ${v.toLocaleString()}"></div>
+    <div class="bar-label">${h%3===0?h+'h':''}</div>
+  </div>`).join('');
+}
+
+// ── RANGE ──────────────────────────────────────────────────
+function setRangeQuick(type,el){
+  document.querySelectorAll('#panel-range .qr-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  const now=new Date();
+  let from=new Date(),to=new Date();
+  if(type==='week'){from.setDate(from.getDate()-from.getDay());}
+  else if(type==='month'){from=new Date(now.getFullYear(),now.getMonth(),1);}
+  else if(type==='last30'){from.setDate(from.getDate()-30);}
+  document.getElementById('range-from').value=from.toISOString().slice(0,10);
+  document.getElementById('range-to').value=to.toISOString().slice(0,10);
+  loadRange();
+}
+
+async function loadRange(){
+  const fs=document.getElementById('range-from').value;
+  const ts=document.getElementById('range-to').value;
+  if(!fs||!ts)return;
+  const from=new Date(fs);from.setHours(0,0,0,0);
+  const to=new Date(ts);to.setHours(23,59,59,999);
+  showLoading('range-tx-body',6);
+  currentSales=await SalesService.getByRange(from,to);
+  renderKPIs('range-kpis',currentSales);
+  renderDailyChart(currentSales,from,to);
+  renderTxTable('range-tx-body',currentSales,'range');
+}
+
+function renderDailyChart(sales,from,to){
+  const days=[];const d=new Date(from);
+  while(d<=to){days.push(new Date(d));d.setDate(d.getDate()+1);}
+  const vals=days.map(day=>{
+    const ds=day.toISOString().slice(0,10);
+    return sales.filter(s=>{const t=s.createdAt?.toDate?s.createdAt.toDate():new Date();return t.toISOString().slice(0,10)===ds;}).reduce((a,s)=>a+(s.total||0),0);
+  });
+  const max=Math.max(...vals,1);
+  document.getElementById('range-chart-title').textContent=`Daily Revenue (${days.length} days)`;
+  document.getElementById('range-chart').innerHTML=days.map((day,i)=>`<div class="bar-col" style="min-width:0">
+    <div class="bar-fill" style="height:${Math.round(vals[i]/max*100)}%;min-height:2px" title="${day.toLocaleDateString('en-PK')} — PKR ${vals[i].toLocaleString()}"></div>
+    <div class="bar-label" style="font-size:9px">${days.length<=14?day.getDate():'…'}</div>
+  </div>`).join('');
+}
+
+// ── MONTHLY ────────────────────────────────────────────────
+async function loadMonthly(){
+  const year=parseInt(document.getElementById('monthly-year').value);
+  showLoading('monthly-breakdown-body',5);
+  currentMonthlyData=await SalesService.getMonthly(year);
+  const allMonthSales=currentMonthlyData.reduce((a,m)=>a+m.revenue,0);
+  const allOrders=currentMonthlyData.reduce((a,m)=>a+m.orders,0);
+  const fakeSales=[{total:allMonthSales,items:[],paymentMethod:'Mixed'}];
+  renderKPIs('monthly-kpis',[],{revenue:allMonthSales,orders:allOrders,avgOrder:allOrders?Math.round(allMonthSales/allOrders):0,itemsSold:'—'});
+  const max=Math.max(...currentMonthlyData.map(m=>m.revenue),1);
+  document.getElementById('monthly-chart').innerHTML=currentMonthlyData.map(m=>`<div class="bar-col">
+    <div class="bar-val">${m.revenue?'₨'+(m.revenue/1000).toFixed(0)+'k':''}</div>
+    <div class="bar-fill" style="height:${Math.round(m.revenue/max*100)}%;min-height:2px"></div>
+    <div class="bar-label">${m.label}</div>
+  </div>`).join('');
+  document.getElementById('monthly-breakdown-body').innerHTML=currentMonthlyData.map(m=>`<tr>
+    <td style="font-weight:500">${m.label}</td>
+    <td style="font-weight:600">${fmt(m.revenue)}</td>
+    <td>${m.orders}</td>
+    <td>${m.orders?fmt(Math.round(m.revenue/m.orders)):'—'}</td>
+    <td style="color:var(--muted)">—</td>
+  </tr>`).join('');
+}
+
+// ── Shared ─────────────────────────────────────────────────
+function renderKPIs(targetId, sales, overrideStats){
+  const stats=overrideStats||SalesService.computeStats(sales);
+  const payHtml=overrideStats?'':`<div class="pay-breakdown">${Object.entries(stats.payMap||{}).map(([k,v])=>`<div class="pay-badge"><i class="ti ti-cash" style="font-size:13px;color:var(--accent)"></i>${k}: ${fmt(v)}</div>`).join('')}</div>`;
+  document.getElementById(targetId).innerHTML=`
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-cash"></i></div><div class="stat-label">Revenue</div><div class="stat-val">${fmt(stats.revenue)}</div>${payHtml}</div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-receipt"></i></div><div class="stat-label">Orders</div><div class="stat-val">${stats.orders}</div></div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-chart-line"></i></div><div class="stat-label">Avg Order</div><div class="stat-val">${fmt(stats.avgOrder)}</div></div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-package"></i></div><div class="stat-label">Items Sold</div><div class="stat-val">${stats.itemsSold}</div></div>`;
+}
+
+function renderTxTable(tbodyId,sales,mode){
+  const tbody=document.getElementById(tbodyId);
+  if(!sales.length){tbody.innerHTML='<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--muted)">No transactions found for this period</td></tr>';return;}
+  tbody.innerHTML=sales.map(s=>{
+    const t=s.createdAt?.toDate?s.createdAt.toDate():new Date();
+    const dateStr=mode==='daily'?t.toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'}):t.toLocaleDateString('en-PK');
+    const qty=s.items.reduce((a,i)=>a+i.qty,0);
+    return `<tr>
+      <td style="font-weight:500">${s.orderRef||'—'}</td>
+      <td>${dateStr}</td>
+      <td>${qty} items</td>
+      ${mode==='daily'?`<td>${s.customerId?'<span class="badge green">Linked</span>':'Walk-in'}</td>`:''}
+      <td><span class="badge blue">${s.paymentMethod}</span></td>
+      ${mode==='daily'?`<td>${s.discountPct>0?`<span class="badge amber">${s.discountPct}%</span>`:'—'}</td>`:''}
+      <td style="font-weight:600">${fmt(s.total)}</td>
+      <td><button class="btn sm" onclick="printSaleReceipt('${s.id}')"><i class="ti ti-printer"></i></button></td>
+    </tr>`;
+  }).join('');
+}
+
+function showLoading(tbodyId,cols){
+  document.getElementById(tbodyId).innerHTML=`<tr><td colspan="${cols}" style="text-align:center;padding:30px;color:var(--muted)"><div class="spinner" style="margin:0 auto 8px"></div>Loading…</td></tr>`;
+}
+
+async function printSaleReceipt(saleId){
+  const doc=await db.collection(Collections.SALES).doc(saleId).get();
+  if(doc.exists)Reports.printReceipt({id:doc.id,...doc.data()});
+}
+
+// ── Exports ────────────────────────────────────────────────
+async function exportPDF(){
+  if(activeTab==='daily'){
+    const ds=document.getElementById('daily-date').value;
+    await Reports.exportDailyPDF(currentSales,new Date(ds));
+  }else if(activeTab==='monthly'){
+    const year=parseInt(document.getElementById('monthly-year').value);
+    await Reports.exportMonthlyPDF(currentMonthlyData,year);
+  }else{
+    const ds=document.getElementById('range-from').value;
+    await Reports.exportDailyPDF(currentSales,new Date(ds));
+  }
+  Toast.success('PDF exported');
+}
+function exportCSV(){Reports.exportSalesCSV(currentSales);Toast.success('CSV exported');}
+</script>
+</body>
+</html>

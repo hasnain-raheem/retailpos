@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>RetailPOS — Customers</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/main.css">
+<style>
+.cust-view-toggle{display:flex;gap:6px;margin-left:auto}
+.view-btn{padding:6px 10px;border:0.5px solid var(--border);border-radius:7px;background:var(--surface);cursor:pointer;color:var(--muted);font-size:16px;transition:all .15s}
+.view-btn.active{background:var(--accent-lt);border-color:var(--accent);color:var(--accent)}
+.cust-detail-modal .modal{width:560px}
+.tx-mini{font-size:12px;border-top:0.5px solid var(--border);padding-top:12px;margin-top:12px}
+.tx-mini-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--border)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="brand"><i class="ti ti-building-store" style="color:#0f9d8a;font-size:22px"></i><span>RetailPOS</span></div><div class="sub">General Store System</div></div>
+    <div id="sidebar-nav" style="flex:1"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-user"><div class="sidebar-avatar" id="sidebar-avatar">?</div><div class="sidebar-user-info"><div class="name" id="sidebar-name">Loading…</div><span id="sidebar-role"></span></div></div>
+      <button onclick="Layout.logout()" class="btn ghost" style="width:100%;margin-top:10px;color:rgba(255,255,255,0.5);font-size:12px;justify-content:center"><i class="ti ti-logout"></i>Sign Out</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="page-title">Customers</span>
+      <div class="search-box"><i class="ti ti-search"></i><input type="text" id="cust-search" placeholder="Search name, phone, email…" oninput="applyFilters()"></div>
+      <button class="btn" onclick="exportCSV()"><i class="ti ti-download"></i>Export CSV</button>
+      <button class="btn primary" onclick="openAddModal()"><i class="ti ti-user-plus"></i>Add Customer</button>
+      <div class="cust-view-toggle">
+        <button class="view-btn active" id="grid-btn" onclick="setView('grid',this)" title="Grid view"><i class="ti ti-layout-grid"></i></button>
+        <button class="view-btn" id="table-btn" onclick="setView('table',this)" title="Table view"><i class="ti ti-table"></i></button>
+      </div>
+    </div>
+    <div class="content">
+      <!-- Stats -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px" id="cust-stats"></div>
+      <!-- Sort + count -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <span id="cust-count" style="font-size:12px;color:var(--muted)"></span>
+        <select id="sort-select" onchange="applyFilters()" style="margin-left:auto;padding:5px 10px;border:0.5px solid var(--border);border-radius:7px;font-size:12px;background:var(--surface)">
+          <option value="name">Sort: Name A-Z</option>
+          <option value="name-desc">Sort: Name Z-A</option>
+          <option value="total">Sort: Highest Spend</option>
+          <option value="orders">Sort: Most Orders</option>
+          <option value="recent">Sort: Most Recent</option>
+        </select>
+      </div>
+      <!-- GRID view -->
+      <div class="cust-grid" id="cust-grid"></div>
+      <!-- TABLE view (hidden by default) -->
+      <div id="cust-table-wrap" style="display:none" class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Phone</th><th>City</th><th>Orders</th><th>Total Spent</th><th>Last Visit</th><th>Actions</th></tr></thead>
+          <tbody id="cust-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT CUSTOMER MODAL -->
+<div class="modal-overlay" id="cust-modal">
+  <div class="modal">
+    <div class="modal-header"><h3 id="cust-modal-title">Add Customer</h3><button class="modal-close" onclick="closeModal('cust-modal')"><i class="ti ti-x"></i></button></div>
+    <div class="form-row">
+      <div class="form-group"><label>First Name *</label><input type="text" id="c-fname" placeholder="First name"></div>
+      <div class="form-group"><label>Last Name</label><input type="text" id="c-lname" placeholder="Last name"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Phone</label><input type="tel" id="c-phone" placeholder="+92 300 0000000"></div>
+      <div class="form-group"><label>Email</label><input type="email" id="c-email" placeholder="email@example.com"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>City</label><input type="text" id="c-city" placeholder="Karachi"></div>
+      <div class="form-group"><label>Address</label><input type="text" id="c-addr" placeholder="Street address"></div>
+    </div>
+    <div class="form-group"><label>Notes</label><textarea id="c-notes" rows="2" placeholder="Any notes about this customer…"></textarea></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('cust-modal')">Cancel</button>
+      <button class="btn primary" id="save-cust-btn" onclick="saveCustomer()"><i class="ti ti-check"></i>Save Customer</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMER DETAIL MODAL -->
+<div class="modal-overlay cust-detail-modal" id="detail-modal">
+  <div class="modal lg">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="avatar" id="detail-avatar">?</div>
+        <div><div style="font-size:16px;font-weight:600" id="detail-name"></div><div style="font-size:12px;color:var(--muted)" id="detail-meta"></div></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" onclick="editCurrentDetail()"><i class="ti ti-edit"></i>Edit</button>
+        <button class="modal-close" onclick="closeModal('detail-modal')"><i class="ti ti-x"></i></button>
+      </div>
+    </div>
+    <!-- stats -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px" id="detail-stats"></div>
+    <!-- recent orders -->
+    <div class="tx-mini">
+      <div style="font-size:13px;font-weight:500;margin-bottom:10px">Recent Transactions</div>
+      <div id="detail-tx"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/firebase-config.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/customers.js"></script>
+<script src="../js/sales.js"></script>
+<script>
+let allCustomers=[],viewMode='grid',editingCustId=null,detailCust=null;
+
+Layout.init('customers','Customers');
+Layout.onReady(()=>{
+  CustomerService.subscribe(custs=>{allCustomers=custs;renderStats();applyFilters();});
+});
+
+function renderStats(){
+  const total=allCustomers.length;
+  const totalSpent=allCustomers.reduce((s,c)=>s+(c.totalSpent||0),0);
+  const totalOrders=allCustomers.reduce((s,c)=>s+(c.totalOrders||0),0);
+  const avgSpend=total?Math.round(totalSpent/total):0;
+  document.getElementById('cust-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-users"></i></div><div class="stat-label">Total Customers</div><div class="stat-val">${total}</div></div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-cash"></i></div><div class="stat-label">Total Revenue</div><div class="stat-val" style="font-size:16px">${fmt(totalSpent)}</div></div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-receipt"></i></div><div class="stat-label">Total Orders</div><div class="stat-val">${totalOrders}</div></div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-chart-bar"></i></div><div class="stat-label">Avg Customer Value</div><div class="stat-val" style="font-size:16px">${fmt(avgSpend)}</div></div>`;
+}
+
+function applyFilters(){
+  const q=document.getElementById('cust-search').value.toLowerCase();
+  const sort=document.getElementById('sort-select').value;
+  let list=!q?[...allCustomers]:allCustomers.filter(c=>
+    (c.name||'').toLowerCase().includes(q)||(c.phone||'').includes(q)||(c.email||'').toLowerCase().includes(q)||(c.city||'').toLowerCase().includes(q)
+  );
+  list.sort((a,b)=>{
+    if(sort==='name')return(a.name||'').localeCompare(b.name||'');
+    if(sort==='name-desc')return(b.name||'').localeCompare(a.name||'');
+    if(sort==='total')return(b.totalSpent||0)-(a.totalSpent||0);
+    if(sort==='orders')return(b.totalOrders||0)-(a.totalOrders||0);
+    return 0;
+  });
+  document.getElementById('cust-count').textContent=list.length+' customers';
+  if(viewMode==='grid')renderGrid(list);else renderTable(list);
+}
+
+function renderGrid(list){
+  if(!list.length){document.getElementById('cust-grid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)"><i class="ti ti-users" style="font-size:36px;display:block;opacity:.3;margin-bottom:8px"></i>No customers found</div>';return;}
+  document.getElementById('cust-grid').innerHTML=list.map(c=>`
+    <div class="cust-card" style="cursor:pointer" onclick="openDetail('${c.id}')">
+      <div class="avatar">${initials(c.name)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="cust-name">${c.name}</div>
+        ${c.phone?`<div class="cust-meta"><i class="ti ti-phone"></i>${c.phone}</div>`:''}
+        ${c.email?`<div class="cust-meta"><i class="ti ti-mail"></i>${c.email}</div>`:''}
+        ${c.city?`<div class="cust-meta"><i class="ti ti-map-pin"></i>${c.city}</div>`:''}
+        <div class="cust-stats">
+          <div class="cust-stat-item"><span>${c.totalOrders||0}</span>Orders</div>
+          <div class="cust-stat-item"><span>${fmt(c.totalSpent||0)}</span>Spent</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+        <button class="btn sm" onclick="event.stopPropagation();editCust('${c.id}')"><i class="ti ti-edit"></i></button>
+        <button class="btn sm danger" onclick="event.stopPropagation();deleteCust('${c.id}')"><i class="ti ti-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function renderTable(list){
+  if(!list.length){document.getElementById('cust-tbody').innerHTML='<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--muted)">No customers found</td></tr>';return;}
+  document.getElementById('cust-tbody').innerHTML=list.map(c=>`<tr onclick="openDetail('${c.id}')" style="cursor:pointer">
+    <td><div style="display:flex;align-items:center;gap:10px"><div class="avatar" style="width:32px;height:32px;font-size:11px">${initials(c.name)}</div><div style="font-weight:500">${c.name}</div></div></td>
+    <td>${c.phone||'—'}</td>
+    <td>${c.city||'—'}</td>
+    <td>${c.totalOrders||0}</td>
+    <td style="font-weight:600">${fmt(c.totalSpent||0)}</td>
+    <td style="color:var(--muted)">${c.lastVisit?.toDate?c.lastVisit.toDate().toLocaleDateString('en-PK'):'—'}</td>
+    <td onclick="event.stopPropagation()" style="display:flex;gap:6px">
+      <button class="btn sm" onclick="editCust('${c.id}')"><i class="ti ti-edit"></i></button>
+      <button class="btn sm danger" onclick="deleteCust('${c.id}')"><i class="ti ti-trash"></i></button>
+    </td>
+  </tr>`).join('');
+}
+
+function setView(v,el){
+  viewMode=v;
+  document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('cust-grid').style.display=v==='grid'?'grid':'none';
+  document.getElementById('cust-table-wrap').style.display=v==='table'?'block':'none';
+  applyFilters();
+}
+
+// ── CRUD ────────────────────────────────────────────────────
+function openAddModal(){
+  editingCustId=null;
+  document.getElementById('cust-modal-title').textContent='Add Customer';
+  ['c-fname','c-lname','c-phone','c-email','c-city','c-addr','c-notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  openModal('cust-modal');
+}
+function editCust(id){
+  const c=allCustomers.find(x=>x.id===id);if(!c)return;
+  editingCustId=id;
+  document.getElementById('cust-modal-title').textContent='Edit Customer';
+  const parts=(c.name||'').split(' ');
+  document.getElementById('c-fname').value=parts[0]||'';
+  document.getElementById('c-lname').value=parts.slice(1).join(' ')||'';
+  document.getElementById('c-phone').value=c.phone||'';
+  document.getElementById('c-email').value=c.email||'';
+  document.getElementById('c-city').value=c.city||'';
+  document.getElementById('c-addr').value=c.address||'';
+  document.getElementById('c-notes').value=c.notes||'';
+  openModal('cust-modal');
+}
+async function saveCustomer(){
+  const fname=document.getElementById('c-fname').value.trim();
+  if(!fname){Toast.error('Name is required');return;}
+  const data={name:(fname+' '+document.getElementById('c-lname').value.trim()).trim(),phone:document.getElementById('c-phone').value.trim(),email:document.getElementById('c-email').value.trim(),city:document.getElementById('c-city').value.trim(),address:document.getElementById('c-addr').value.trim(),notes:document.getElementById('c-notes').value.trim()};
+  const btn=document.getElementById('save-cust-btn');btn.disabled=true;btn.textContent='Saving…';
+  try{
+    if(editingCustId){await CustomerService.update(editingCustId,data);Toast.success('Customer updated');}
+    else{await CustomerService.add(data);Toast.success('Customer added');}
+    closeModal('cust-modal');
+  }catch(e){Toast.error(e.message||'Save failed');}
+  finally{btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i>Save Customer';}
+}
+async function deleteCust(id){
+  const c=allCustomers.find(x=>x.id===id);
+  const ok=await confirmDialog(`Delete "${c?.name}"?`);
+  if(ok){await CustomerService.remove(id);Toast.success('Customer deleted');}
+}
+
+// ── DETAIL ─────────────────────────────────────────────────
+async function openDetail(id){
+  detailCust=allCustomers.find(x=>x.id===id);if(!detailCust)return;
+  document.getElementById('detail-avatar').textContent=initials(detailCust.name);
+  document.getElementById('detail-name').textContent=detailCust.name;
+  document.getElementById('detail-meta').textContent=[detailCust.phone,detailCust.email,detailCust.city].filter(Boolean).join(' · ');
+  document.getElementById('detail-stats').innerHTML=`
+    <div class="stat-card" style="padding:14px"><div class="stat-label">Total Spent</div><div class="stat-val" style="font-size:16px">${fmt(detailCust.totalSpent||0)}</div></div>
+    <div class="stat-card" style="padding:14px"><div class="stat-label">Orders</div><div class="stat-val">${detailCust.totalOrders||0}</div></div>
+    <div class="stat-card" style="padding:14px"><div class="stat-label">Last Visit</div><div class="stat-val" style="font-size:14px">${detailCust.lastVisit?.toDate?detailCust.lastVisit.toDate().toLocaleDateString('en-PK'):'—'}</div></div>`;
+  // Load recent transactions
+  document.getElementById('detail-tx').innerHTML='<div style="text-align:center;padding:16px;color:var(--muted)"><div class="spinner" style="margin:0 auto 8px"></div>Loading transactions…</div>';
+  openModal('detail-modal');
+  const snap=await db.collection(Collections.SALES).where('customerId','==',id).orderBy('createdAt','desc').limit(10).get();
+  const txs=snap.docs.map(d=>({id:d.id,...d.data()}));
+  document.getElementById('detail-tx').innerHTML=!txs.length?'<div style="text-align:center;padding:16px;color:var(--muted)">No transactions yet</div>':txs.map(s=>{const t=s.createdAt?.toDate?s.createdAt.toDate():new Date();return`<div class="tx-mini-item"><span style="font-weight:500">${s.orderRef||'—'}</span><span style="color:var(--muted)">${t.toLocaleDateString('en-PK')}</span><span class="badge blue">${s.paymentMethod}</span><span style="font-weight:600">${fmt(s.total)}</span></div>`;}).join('');
+}
+function editCurrentDetail(){closeModal('detail-modal');if(detailCust)editCust(detailCust.id);}
+
+function exportCSV(){
+  const rows=[['Name','Phone','Email','City','Orders','Total Spent'],...allCustomers.map(c=>[`"${c.name}"`,c.phone||'',c.email||'',c.city||'',c.totalOrders||0,c.totalSpent||0])];
+  const csv=rows.map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='customers_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+  Toast.success('CSV exported');
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));});
+</script>
+</body>
+</html>

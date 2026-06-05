@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>RetailPOS — Point of Sale</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="brand"><i class="ti ti-building-store" style="color:#0f9d8a;font-size:22px"></i><span>RetailPOS</span></div>
+      <div class="sub">General Store System</div>
+    </div>
+    <div id="sidebar-nav" style="flex:1"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">?</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Loading…</div><span id="sidebar-role"></span></div>
+      </div>
+      <button onclick="Layout.logout()" class="btn ghost" style="width:100%;margin-top:10px;color:rgba(255,255,255,0.5);font-size:12px;justify-content:center"><i class="ti ti-logout"></i>Sign Out</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="page-title">Point of Sale</span>
+      <div class="search-box"><i class="ti ti-search"></i><input type="text" id="search-input" placeholder="Search or scan barcode…" oninput="filterProducts(this.value)" autocomplete="off"></div>
+      <button class="btn" onclick="openBarcodeScanner()"><i class="ti ti-barcode"></i>Scan</button>
+      <button class="btn" onclick="openModal('discount-modal')" id="discount-btn" style="display:none"><i class="ti ti-discount"></i>Discount</button>
+    </div>
+    <div class="content" style="padding:16px">
+      <div class="pos-layout">
+        <div class="products-panel">
+          <div class="category-tabs" id="cat-tabs"></div>
+          <div class="products-grid" id="products-grid"><div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)"><div class="spinner" style="margin:0 auto 12px"></div>Loading…</div></div>
+        </div>
+        <div class="card card-lg cart-panel">
+          <div class="card-header">
+            <h3><i class="ti ti-shopping-bag" style="margin-right:6px"></i>Current Order</h3>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm" onclick="openModal('cust-select-modal')" title="Link customer"><i class="ti ti-user"></i></button>
+              <button class="btn sm" onclick="clearCart()"><i class="ti ti-trash"></i></button>
+            </div>
+          </div>
+          <div id="linked-customer" style="display:none;padding:8px 12px;background:var(--accent-lt);border-bottom:0.5px solid var(--border);font-size:12px;align-items:center;gap:8px">
+            <i class="ti ti-user-check" style="color:var(--accent)"></i><span id="linked-cust-name"></span>
+            <button onclick="unlinkCustomer()" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--muted);font-size:13px"><i class="ti ti-x"></i></button>
+          </div>
+          <div class="cart-items" id="cart-items">
+            <div class="cart-empty"><i class="ti ti-shopping-cart-off"></i><div style="font-size:13px;font-weight:500">Cart is empty</div><div style="font-size:11px">Tap a product to add it</div></div>
+          </div>
+          <div class="cart-footer">
+            <div class="cart-line"><span>Subtotal</span><span id="c-sub">PKR 0</span></div>
+            <div class="cart-line"><span>GST (17%)</span><span id="c-tax">PKR 0</span></div>
+            <div class="cart-line" id="c-disc-row" style="display:none"><span>Discount (<span id="c-disc-pct">0</span>%)</span><span id="c-disc">–PKR 0</span></div>
+            <div class="cart-total"><span>Total</span><span id="c-total">PKR 0</span></div>
+            <button class="checkout-btn" id="checkout-btn" onclick="openCheckout()" disabled><i class="ti ti-credit-card"></i>Proceed to Checkout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BARCODE MODAL -->
+<div class="modal-overlay" id="barcode-modal">
+  <div class="modal sm">
+    <div class="modal-header"><h3><i class="ti ti-barcode" style="margin-right:6px"></i>Camera Scanner</h3><button class="modal-close" onclick="closeBarcodeScanner()"><i class="ti ti-x"></i></button></div>
+    <div id="barcode-viewport" style="width:100%;height:220px;background:#000;border-radius:8px;overflow:hidden;position:relative"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.6);font-size:13px">Point camera at barcode</div></div>
+    <p style="font-size:11px;color:var(--muted);text-align:center;margin-top:10px">Detected barcode auto-looked up</p>
+    <div class="modal-footer"><button class="btn" onclick="closeBarcodeScanner()">Cancel</button></div>
+  </div>
+</div>
+<!-- DISCOUNT MODAL -->
+<div class="modal-overlay" id="discount-modal">
+  <div class="modal sm">
+    <div class="modal-header"><h3>Apply Discount</h3><button class="modal-close" onclick="closeModal('discount-modal')"><i class="ti ti-x"></i></button></div>
+    <div class="form-group"><label>Discount %</label><input type="number" id="disc-pct-input" min="0" max="100" placeholder="e.g. 10"></div>
+    <div class="form-group"><label>Reason (optional)</label><input type="text" id="disc-reason" placeholder="e.g. Loyal customer"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('discount-modal')">Cancel</button><button class="btn primary" onclick="applyDiscount()"><i class="ti ti-check"></i>Apply</button></div>
+  </div>
+</div>
+<!-- CUSTOMER SELECT -->
+<div class="modal-overlay" id="cust-select-modal">
+  <div class="modal sm">
+    <div class="modal-header"><h3>Link Customer</h3><button class="modal-close" onclick="closeModal('cust-select-modal')"><i class="ti ti-x"></i></button></div>
+    <div class="search-box" style="margin-bottom:12px"><i class="ti ti-search"></i><input type="text" id="cust-search-input" placeholder="Search name or phone…" oninput="searchCustomers(this.value)"></div>
+    <div id="cust-search-results" style="max-height:260px;overflow-y:auto"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('cust-select-modal')">Cancel</button><button class="btn primary" onclick="closeModal('cust-select-modal');openModal('add-cust-quick')"><i class="ti ti-user-plus"></i>New Customer</button></div>
+  </div>
+</div>
+<!-- QUICK ADD CUSTOMER -->
+<div class="modal-overlay" id="add-cust-quick">
+  <div class="modal sm">
+    <div class="modal-header"><h3>Quick Add Customer</h3><button class="modal-close" onclick="closeModal('add-cust-quick')"><i class="ti ti-x"></i></button></div>
+    <div class="form-group"><label>Name *</label><input type="text" id="qc-name" placeholder="Full name"></div>
+    <div class="form-group"><label>Phone</label><input type="text" id="qc-phone" placeholder="+92 300 0000000"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('add-cust-quick')">Cancel</button><button class="btn primary" onclick="quickAddCustomer()"><i class="ti ti-check"></i>Save</button></div>
+  </div>
+</div>
+<!-- CHECKOUT MODAL -->
+<div class="modal-overlay" id="checkout-modal">
+  <div class="modal">
+    <div id="checkout-form">
+      <div class="modal-header"><h3>Checkout</h3><button class="modal-close" onclick="closeModal('checkout-modal')"><i class="ti ti-x"></i></button></div>
+      <div style="font-size:12px;color:var(--muted);font-weight:500;margin-bottom:8px">Payment Method</div>
+      <div class="payment-methods">
+        <div class="pay-method selected" onclick="selectPay(this,'Cash')"><i class="ti ti-cash"></i>Cash</div>
+        <div class="pay-method" onclick="selectPay(this,'Card')"><i class="ti ti-credit-card"></i>Card</div>
+        <div class="pay-method" onclick="selectPay(this,'JazzCash')"><i class="ti ti-device-mobile"></i>JazzCash</div>
+        <div class="pay-method" onclick="selectPay(this,'EasyPaisa')"><i class="ti ti-wallet"></i>EasyPaisa</div>
+      </div>
+      <div class="receipt-section" id="checkout-receipt"></div>
+      <div class="modal-footer"><button class="btn" onclick="closeModal('checkout-modal')">Cancel</button><button class="btn primary" onclick="completeSale()" id="complete-btn"><i class="ti ti-check"></i>Complete Sale</button></div>
+    </div>
+    <div id="checkout-success" style="display:none" class="success-screen">
+      <i class="ti ti-circle-check success-icon"></i>
+      <div style="font-size:20px;font-weight:700;margin-bottom:6px">Sale Complete!</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px" id="suc-total"></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:24px" id="suc-ref"></div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn" onclick="printLastReceipt()"><i class="ti ti-printer"></i>Print Receipt</button>
+        <button class="btn primary" onclick="newSale()"><i class="ti ti-shopping-cart"></i>New Sale</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+<script src="../js/firebase-config.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/products.js"></script>
+<script src="../js/sales.js"></script>
+<script src="../js/customers.js"></script>
+<script src="../js/reports.js"></script>
+<script>
+let allProducts=[],cart=[],currentCat='All',selectedPay='Cash',discountPct=0,linkedCustomer=null,lastSale=null;
+Layout.init('pos','Point of Sale');
+Layout.onReady((user,profile)=>{
+  ProductService.subscribe(prods=>{allProducts=prods;renderPOS();});
+  if(profile.role!=='cashier')document.getElementById('discount-btn').style.display='';
+  BarcodeScanner.init(async code=>{const p=await ProductService.getByBarcode(code);if(p){addToCart(p);Toast.success('Scanned: '+p.name);}else{Toast.warning('Barcode not found: '+code);}});
+  loadCustomersForSelect();
+});
+function renderPOS(search){
+  const q=(search!==undefined?search:document.getElementById('search-input').value).toLowerCase();
+  const cats=['All',...new Set(allProducts.map(p=>p.cat))];
+  document.getElementById('cat-tabs').innerHTML=cats.map(c=>`<div class="cat-tab ${c===currentCat?'active':''}" onclick="setCat('${c}')">${c}</div>`).join('');
+  let list=allProducts.filter(p=>(currentCat==='All'||p.cat===currentCat)&&(!q||p.name.toLowerCase().includes(q)||(p.barcode||'').includes(q)));
+  const g=document.getElementById('products-grid');
+  if(!list.length){g.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)"><i class="ti ti-search" style="font-size:36px;display:block;opacity:.3;margin-bottom:8px"></i>No products found</div>';return;}
+  g.innerHTML=list.map(p=>`<div class="product-card ${p.stock===0?'out-stock':''}" onclick="addToCartById('${p.id}')">
+    ${p.stock===0?'<div class="corner-badge out">OUT</div>':p.stock<10?'<div class="corner-badge low">LOW</div>':''}
+    <div class="product-img-wrap">${p.img?`<img src="${p.img}" alt="${p.name}">`:'<i class="ti ti-package"></i>'}</div>
+    <div class="product-info"><div class="product-name">${p.name}</div><div class="product-price">${fmt(p.price)}</div><div class="product-stock-label">${p.stock>0?p.stock+' in stock':'Out of stock'}</div></div>
+  </div>`).join('');
+}
+function setCat(c){currentCat=c;renderPOS();}
+function filterProducts(v){renderPOS(v);}
+function addToCartById(id){const p=allProducts.find(x=>x.id===id);if(p)addToCart(p);}
+function addToCart(p){if(!p||p.stock===0)return;const ex=cart.find(x=>x.id===p.id);if(ex){if(ex.qty>=p.stock){Toast.warning('Max stock reached');return;}ex.qty++;}else cart.push({...p,qty:1});renderCart();}
+function changeQty(id,d){const i=cart.findIndex(x=>x.id===id);if(i<0)return;const p=allProducts.find(x=>x.id===id);const nq=cart[i].qty+d;if(nq<=0)cart.splice(i,1);else if(p&&nq>p.stock){Toast.warning('Not enough stock');return;}else cart[i].qty=nq;renderCart();}
+function clearCart(){if(!cart.length)return;confirmDialog('Clear the cart?').then(ok=>{if(ok){cart=[];discountPct=0;updateDiscountUI();renderCart();}});}
+function renderCart(){
+  const el=document.getElementById('cart-items');
+  if(!cart.length){el.innerHTML='<div class="cart-empty"><i class="ti ti-shopping-cart-off"></i><div style="font-size:13px;font-weight:500">Cart is empty</div><div style="font-size:11px">Tap a product to add</div></div>';updateTotals();return;}
+  el.innerHTML=cart.map(item=>`<div class="cart-item"><div class="cart-item-img">${item.img?`<img src="${item.img}">`:'<i class="ti ti-package"></i>'}</div><div class="cart-item-info"><div class="cart-item-name">${item.name}</div><div class="cart-item-price">${fmt(item.price)} × ${item.qty} = ${fmt(item.price*item.qty)}</div></div><div class="qty-ctrl"><button class="qty-btn" onclick="changeQty('${item.id}',-1)">−</button><span class="qty-val">${item.qty}</span><button class="qty-btn" onclick="changeQty('${item.id}',1)">+</button></div></div>`).join('');
+  updateTotals();
+}
+function updateTotals(){const sub=cart.reduce((s,i)=>s+i.price*i.qty,0);const tax=Math.round(sub*0.17);const disc=Math.round(sub*(discountPct/100));document.getElementById('c-sub').textContent=fmt(sub);document.getElementById('c-tax').textContent=fmt(tax);document.getElementById('c-total').textContent=fmt(sub+tax-disc);document.getElementById('checkout-btn').disabled=cart.length===0;}
+function updateDiscountUI(){const row=document.getElementById('c-disc-row');if(discountPct>0){row.style.display='flex';document.getElementById('c-disc-pct').textContent=discountPct;const sub=cart.reduce((s,i)=>s+i.price*i.qty,0);document.getElementById('c-disc').textContent='–'+fmt(Math.round(sub*(discountPct/100)));}else{row.style.display='none';}updateTotals();}
+function applyDiscount(){discountPct=Math.min(100,Math.max(0,parseFloat(document.getElementById('disc-pct-input').value)||0));updateDiscountUI();closeModal('discount-modal');Toast.success('Discount: '+discountPct+'%');}
+function openCheckout(){const sub=cart.reduce((s,i)=>s+i.price*i.qty,0);const tax=Math.round(sub*0.17);const disc=Math.round(sub*(discountPct/100));document.getElementById('checkout-receipt').innerHTML=`${cart.map(i=>`<div class="r-item"><span>${i.name} ×${i.qty}</span><span>${fmt(i.price*i.qty)}</span></div>`).join('')}<div class="r-line" style="margin-top:10px"><span>Subtotal</span><span>${fmt(sub)}</span></div><div class="r-line"><span>GST 17%</span><span>${fmt(tax)}</span></div>${disc>0?`<div class="r-line"><span>Discount ${discountPct}%</span><span>–${fmt(disc)}</span></div>`:''}<div class="r-total"><span>Total</span><span>${fmt(sub+tax-disc)}</span></div>`;openModal('checkout-modal');}
+function selectPay(el,m){document.querySelectorAll('.pay-method').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');selectedPay=m;}
+async function completeSale(){const btn=document.getElementById('complete-btn');btn.disabled=true;btn.textContent='Processing…';try{const result=await SalesService.completeSale(cart,selectedPay,window._currentProfile.role,discountPct,linkedCustomer?linkedCustomer.id:null);lastSale={...result,items:cart.map(i=>({...i,subtotal:i.price*i.qty})),paymentMethod:selectedPay,cashierName:window._currentProfile?.name||'Cashier',createdAt:{toDate:()=>new Date()}};document.getElementById('suc-total').textContent=fmt(result.total)+' via '+selectedPay;document.getElementById('suc-ref').textContent='Order '+result.orderRef+' · '+new Date().toLocaleTimeString('en-PK');document.getElementById('checkout-form').style.display='none';document.getElementById('checkout-success').style.display='block';cart=[];discountPct=0;linkedCustomer=null;updateDiscountUI();renderCart();document.getElementById('linked-customer').style.display='none';await AlertService.checkAndAlert();}catch(e){Toast.error(e.message||'Sale failed');btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i>Complete Sale';}}
+function newSale(){document.getElementById('checkout-form').style.display='block';document.getElementById('checkout-success').style.display='none';document.getElementById('complete-btn').disabled=false;document.getElementById('complete-btn').innerHTML='<i class="ti ti-check"></i>Complete Sale';closeModal('checkout-modal');}
+function printLastReceipt(){if(lastSale)Reports.printReceipt(lastSale);}
+let allCustomers=[];
+async function loadCustomersForSelect(){allCustomers=await CustomerService.getAll();renderCustResults(allCustomers);}
+function searchCustomers(q){renderCustResults(!q?allCustomers:allCustomers.filter(c=>c.name.toLowerCase().includes(q.toLowerCase())||(c.phone||'').includes(q)));}
+function renderCustResults(list){document.getElementById('cust-search-results').innerHTML=list.map(c=>`<div onclick="linkCustomer('${c.id}')" style="padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:background .1s" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background=''"><div style="width:34px;height:34px;border-radius:50%;background:var(--accent-lt);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:var(--accent);flex-shrink:0">${initials(c.name)}</div><div><div style="font-size:13px;font-weight:500">${c.name}</div><div style="font-size:11px;color:var(--muted)">${c.phone||'No phone'}</div></div><span style="margin-left:auto;font-size:12px;color:var(--muted)">${fmt(c.totalSpent||0)}</span></div>`).join('')||'<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">No customers found</div>';}
+function linkCustomer(id){linkedCustomer=allCustomers.find(c=>c.id===id);if(!linkedCustomer)return;const ld=document.getElementById('linked-customer');ld.style.display='flex';document.getElementById('linked-cust-name').textContent=linkedCustomer.name;closeModal('cust-select-modal');Toast.success('Linked: '+linkedCustomer.name);}
+function unlinkCustomer(){linkedCustomer=null;document.getElementById('linked-customer').style.display='none';}
+async function quickAddCustomer(){const name=document.getElementById('qc-name').value.trim();const phone=document.getElementById('qc-phone').value.trim();if(!name){Toast.error('Name required');return;}const id=await CustomerService.add({name,phone});await loadCustomersForSelect();linkCustomer(id);closeModal('add-cust-quick');Toast.success('Customer added');}
+function openBarcodeScanner(){openModal('barcode-modal');BarcodeScanner.startCameraScanner('barcode-viewport',async code=>{closeBarcodeScanner();const p=await ProductService.getByBarcode(code);if(p){addToCart(p);Toast.success('Scanned: '+p.name);}else{Toast.warning('Not found: '+code);}});}
+function closeBarcodeScanner(){BarcodeScanner.stopCameraScanner();closeModal('barcode-modal');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal-overlay.open').forEach(m=>{m.classList.remove('open');closeBarcodeScanner();});});
+</script>
+</body>
+</html>

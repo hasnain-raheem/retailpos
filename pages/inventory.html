@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>RetailPOS — Inventory</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/main.css">
+<style>
+.filter-bar{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.stock-filter{display:flex;gap:6px}
+.sf-btn{padding:5px 12px;border-radius:20px;border:0.5px solid var(--border);background:var(--surface);cursor:pointer;font-size:12px;font-weight:500;color:var(--muted);transition:all .15s}
+.sf-btn:hover{border-color:var(--accent);color:var(--accent)}
+.sf-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+video#cam-stream{width:100%;border-radius:9px;display:none;margin-bottom:8px;max-height:200px;object-fit:cover}
+#cam-controls{display:none;margin-bottom:10px;text-align:center;gap:8px;justify-content:center}
+#snap-canvas{display:none}
+#preview-img{width:100%;height:130px;object-fit:cover;border-radius:9px;display:none;margin-bottom:8px;border:0.5px solid var(--border)}
+.upload-area{border:1.5px dashed var(--border);border-radius:var(--radius);padding:26px;text-align:center;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.upload-area:hover{border-color:var(--accent);background:var(--accent-lt)}
+.upload-area i{font-size:30px;color:var(--muted);display:block;margin-bottom:6px}
+.upload-area p{font-size:12px;color:var(--muted)}
+.upload-area input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-img-hint{font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="brand"><i class="ti ti-building-store" style="color:#0f9d8a;font-size:22px"></i><span>RetailPOS</span></div><div class="sub">General Store System</div></div>
+    <div id="sidebar-nav" style="flex:1"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-user"><div class="sidebar-avatar" id="sidebar-avatar">?</div><div class="sidebar-user-info"><div class="name" id="sidebar-name">Loading…</div><span id="sidebar-role"></span></div></div>
+      <button onclick="Layout.logout()" class="btn ghost" style="width:100%;margin-top:10px;color:rgba(255,255,255,0.5);font-size:12px;justify-content:center"><i class="ti ti-logout"></i>Sign Out</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="page-title">Inventory</span>
+      <div class="search-box"><i class="ti ti-search"></i><input type="text" id="inv-search" placeholder="Search items, SKU, barcode…" oninput="applyFilters()"></div>
+      <button class="btn" onclick="exportInventoryPDF()"><i class="ti ti-file-type-pdf"></i>Export PDF</button>
+      <button class="btn" onclick="exportCSV()"><i class="ti ti-download"></i>CSV</button>
+      <button class="btn primary" onclick="openAddModal()" data-role="admin,manager"><i class="ti ti-plus"></i>Add Item</button>
+    </div>
+    <div class="content">
+      <!-- stats strip -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px" id="inv-stats"></div>
+      <!-- filters -->
+      <div class="filter-bar">
+        <div class="stock-filter" id="stock-filters">
+          <button class="sf-btn active" onclick="setStockFilter('all',this)">All</button>
+          <button class="sf-btn" onclick="setStockFilter('in',this)">In Stock</button>
+          <button class="sf-btn" onclick="setStockFilter('low',this)">Low Stock</button>
+          <button class="sf-btn" onclick="setStockFilter('out',this)">Out of Stock</button>
+        </div>
+        <select id="cat-filter" onchange="applyFilters()" style="padding:6px 10px;border:0.5px solid var(--border);border-radius:8px;font-size:12px;background:var(--surface);color:var(--text)"><option value="">All Categories</option></select>
+        <span id="inv-count" style="font-size:12px;color:var(--muted);margin-left:auto"></span>
+      </div>
+      <!-- table -->
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:46px">Image</th>
+              <th onclick="sortBy('name')" style="cursor:pointer">Name <i class="ti ti-selector" style="font-size:11px"></i></th>
+              <th>Category</th>
+              <th>SKU / Barcode</th>
+              <th onclick="sortBy('price')" style="cursor:pointer">Price <i class="ti ti-selector" style="font-size:11px"></i></th>
+              <th onclick="sortBy('stock')" style="cursor:pointer">Stock <i class="ti ti-selector" style="font-size:11px"></i></th>
+              <th>Status</th>
+              <th data-role="admin,manager">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inv-tbody"><tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)"><div class="spinner" style="margin:0 auto 12px"></div>Loading inventory…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT MODAL -->
+<div class="modal-overlay" id="item-modal">
+  <div class="modal">
+    <div class="modal-header"><h3 id="modal-title">Add Item</h3><button class="modal-close" onclick="closeItemModal()"><i class="ti ti-x"></i></button></div>
+    <!-- Image section -->
+    <div class="form-group">
+      <label>Item Image</label>
+      <div class="upload-img-hint"><i class="ti ti-info-circle" style="font-size:12px"></i> Take a photo or upload from your device</div>
+      <button class="btn" style="width:100%;justify-content:center;margin-bottom:8px" onclick="startCamera()"><i class="ti ti-camera"></i>Take Photo with Camera</button>
+      <video id="cam-stream" autoplay playsinline></video>
+      <div id="cam-controls"><button class="btn primary" onclick="capturePhoto()"><i class="ti ti-camera"></i>Capture</button><button class="btn" onclick="stopCamera()">Cancel</button></div>
+      <canvas id="snap-canvas"></canvas>
+      <img id="preview-img" alt="Preview">
+      <div class="upload-area" id="upload-area">
+        <i class="ti ti-photo-up"></i>
+        <p>Click to upload or drag image here</p>
+        <input type="file" accept="image/*" onchange="handleImgUpload(this)">
+      </div>
+      <div id="img-actions" style="display:none;margin-top:6px;text-align:right">
+        <button class="btn sm" onclick="clearImage()"><i class="ti ti-trash"></i>Remove image</button>
+      </div>
+    </div>
+    <div class="form-group"><label>Item Name *</label><input type="text" id="f-name" placeholder="e.g. Basmati Rice 5kg"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Category</label>
+        <select id="f-cat">
+          <option>Groceries</option><option>Beverages</option><option>Snacks</option><option>Dairy</option>
+          <option>Electronics</option><option>Clothing</option><option>Household</option><option>Personal Care</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Price (PKR) *</label><input type="number" id="f-price" placeholder="0" min="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Stock Quantity</label><input type="number" id="f-stock" placeholder="0" min="0"></div>
+      <div class="form-group"><label>Low Stock Alert Threshold</label><input type="number" id="f-threshold" placeholder="10" min="1"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>SKU</label><input type="text" id="f-sku" placeholder="Auto-generate"></div>
+      <div class="form-group"><label>Barcode</label><input type="text" id="f-barcode" placeholder="Scan or enter barcode"></div>
+    </div>
+    <div class="form-group"><label>Description (optional)</label><textarea id="f-desc" rows="2" placeholder="Short product description…"></textarea></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeItemModal()">Cancel</button>
+      <button class="btn primary" id="save-btn" onclick="saveItem()"><i class="ti ti-check"></i>Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADJUST STOCK MODAL -->
+<div class="modal-overlay" id="stock-modal">
+  <div class="modal sm">
+    <div class="modal-header"><h3>Adjust Stock</h3><button class="modal-close" onclick="closeModal('stock-modal')"><i class="ti ti-x"></i></button></div>
+    <div style="font-size:13px;font-weight:500;margin-bottom:14px" id="stock-item-name"></div>
+    <div class="form-group">
+      <label>Adjustment Type</label>
+      <select id="adj-type">
+        <option value="add">Add Stock (restock)</option>
+        <option value="remove">Remove Stock (damage/loss)</option>
+        <option value="set">Set Exact Quantity</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Quantity</label><input type="number" id="adj-qty" min="0" placeholder="0"></div>
+    <div class="form-group"><label>Reason</label><input type="text" id="adj-reason" placeholder="e.g. Restock from supplier"></div>
+    <div style="background:var(--bg);border-radius:8px;padding:10px 14px;font-size:12px;margin-bottom:4px">
+      Current stock: <strong id="current-stock-display">0</strong>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('stock-modal')">Cancel</button>
+      <button class="btn primary" onclick="applyStockAdjust()"><i class="ti ti-check"></i>Apply</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="../js/firebase-config.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/products.js"></script>
+<script src="../js/reports.js"></script>
+<script>
+let allProducts=[],editingId=null,capturedImg=null,camStream=null;
+let stockFilter='all',sortField='name',sortDir=1,selectedStockItem=null;
+
+Layout.init('inventory','Inventory');
+Layout.onReady((user,profile)=>{
+  if(profile.role==='cashier'){
+    document.querySelectorAll('[data-role]').forEach(el=>el.style.display='none');
+  }
+  ProductService.subscribe(prods=>{allProducts=prods;populateCatFilter();renderStats();applyFilters();});
+});
+
+function renderStats(){
+  const total=allProducts.length;
+  const inStock=allProducts.filter(p=>p.stock>0).length;
+  const low=allProducts.filter(p=>p.stock>0&&p.stock<(p.threshold||10)).length;
+  const out=allProducts.filter(p=>p.stock===0).length;
+  const totalVal=allProducts.reduce((s,p)=>s+p.price*(p.stock||0),0);
+  document.getElementById('inv-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-package"></i></div><div class="stat-label">Total Items</div><div class="stat-val">${total}</div></div>
+    <div class="stat-card"><div class="stat-icon"><i class="ti ti-check"></i></div><div class="stat-label">In Stock</div><div class="stat-val">${inStock}</div><div class="stat-sub stat-up">${Math.round(inStock/total*100)||0}% of catalog</div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:var(--amber-lt)"><i class="ti ti-alert-triangle" style="color:var(--amber)"></i></div><div class="stat-label">Low / Out</div><div class="stat-val">${low+out}</div><div class="stat-sub stat-down">${out} out of stock</div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:var(--blue-lt)"><i class="ti ti-currency-rupee" style="color:var(--blue)"></i></div><div class="stat-label">Inventory Value</div><div class="stat-val" style="font-size:16px">${fmt(totalVal)}</div></div>`;
+}
+
+function populateCatFilter(){
+  const cats=[...new Set(allProducts.map(p=>p.cat))].sort();
+  const sel=document.getElementById('cat-filter');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">All Categories</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  sel.value=cur;
+}
+
+function setStockFilter(f,el){
+  stockFilter=f;
+  document.querySelectorAll('.sf-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  applyFilters();
+}
+
+function sortBy(field){
+  if(sortField===field)sortDir*=-1;else{sortField=field;sortDir=1;}
+  applyFilters();
+}
+
+function applyFilters(){
+  const q=document.getElementById('inv-search').value.toLowerCase();
+  const cat=document.getElementById('cat-filter').value;
+  let list=allProducts.filter(p=>{
+    const matchQ=!q||p.name.toLowerCase().includes(q)||(p.sku||'').toLowerCase().includes(q)||(p.barcode||'').includes(q);
+    const matchCat=!cat||p.cat===cat;
+    const matchStock=stockFilter==='all'?true:stockFilter==='in'?p.stock>0:stockFilter==='low'?(p.stock>0&&p.stock<(p.threshold||10)):p.stock===0;
+    return matchQ&&matchCat&&matchStock;
+  });
+  list.sort((a,b)=>{const av=a[sortField]||'';const bv=b[sortField]||'';return typeof av==='number'?(av-bv)*sortDir:(String(av).localeCompare(String(bv)))*sortDir;});
+  document.getElementById('inv-count').textContent=list.length+' of '+allProducts.length+' items';
+  renderTable(list);
+}
+
+function renderTable(list){
+  const isAdmin=window._currentProfile?.role!=='cashier';
+  if(!list.length){document.getElementById('inv-tbody').innerHTML='<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)"><i class="ti ti-search" style="font-size:32px;display:block;opacity:.3;margin-bottom:8px"></i>No items match your filters</td></tr>';return;}
+  document.getElementById('inv-tbody').innerHTML=list.map(p=>{
+    const thresh=p.threshold||10;
+    const status=p.stock===0?'<span class="badge red">Out of Stock</span>':p.stock<thresh?'<span class="badge amber">Low Stock</span>':'<span class="badge green">In Stock</span>';
+    const actions=isAdmin?`<td style="display:flex;gap:6px"><button class="btn sm" onclick="openStockModal('${p.id}')" title="Adjust stock"><i class="ti ti-adjustments"></i></button><button class="btn sm" onclick="editItem('${p.id}')" title="Edit"><i class="ti ti-edit"></i></button><button class="btn sm danger" onclick="deleteItem('${p.id}')" title="Delete"><i class="ti ti-trash"></i></button></td>`:'<td></td>';
+    return `<tr>
+      <td><div class="table-img">${p.img?`<img src="${p.img}" alt="${p.name}">`:'<i class="ti ti-package"></i>'}</div></td>
+      <td><div style="font-weight:500">${p.name}</div>${p.desc?`<div style="font-size:11px;color:var(--muted)">${p.desc}</div>`:''}</td>
+      <td><span class="badge amber">${p.cat}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${p.sku||'—'}<br>${p.barcode?`<span style="font-family:monospace">${p.barcode}</span>`:''}</td>
+      <td style="font-weight:600">${fmt(p.price)}</td>
+      <td><span style="font-weight:600;${p.stock===0?'color:var(--red)':p.stock<thresh?'color:var(--amber)':''}">${p.stock}</span><span style="font-size:10px;color:var(--muted);margin-left:4px">/ alert:${thresh}</span></td>
+      <td>${status}</td>
+      ${actions}
+    </tr>`;
+  }).join('');
+}
+
+// ── Item CRUD ──────────────────────────────────────────────
+function openAddModal(){editingId=null;capturedImg=null;resetForm();document.getElementById('modal-title').textContent='Add New Item';openModal('item-modal');}
+function closeItemModal(){closeModal('item-modal');stopCamera();capturedImg=null;}
+function resetForm(){['f-name','f-price','f-stock','f-sku','f-barcode','f-desc'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.getElementById('f-threshold').value='10';document.getElementById('f-cat').selectedIndex=0;clearImage();}
+
+function editItem(id){
+  const p=allProducts.find(x=>x.id===id);if(!p)return;
+  editingId=id;capturedImg=null;
+  document.getElementById('modal-title').textContent='Edit Item';
+  document.getElementById('f-name').value=p.name||'';
+  document.getElementById('f-cat').value=p.cat||'Groceries';
+  document.getElementById('f-price').value=p.price||'';
+  document.getElementById('f-stock').value=p.stock||0;
+  document.getElementById('f-threshold').value=p.threshold||10;
+  document.getElementById('f-sku').value=p.sku||'';
+  document.getElementById('f-barcode').value=p.barcode||'';
+  document.getElementById('f-desc').value=p.desc||'';
+  if(p.img){document.getElementById('preview-img').src=p.img;document.getElementById('preview-img').style.display='block';document.getElementById('upload-area').style.display='none';document.getElementById('img-actions').style.display='block';}
+  else clearImage();
+  openModal('item-modal');
+}
+
+async function saveItem(){
+  const name=document.getElementById('f-name').value.trim();
+  const price=parseFloat(document.getElementById('f-price').value)||0;
+  if(!name){Toast.error('Item name is required');return;}
+  if(!price){Toast.error('Price is required');return;}
+  const btn=document.getElementById('save-btn');btn.disabled=true;btn.textContent='Saving…';
+  try{
+    const data={
+      name,cat:document.getElementById('f-cat').value,price,
+      stock:parseInt(document.getElementById('f-stock').value)||0,
+      threshold:parseInt(document.getElementById('f-threshold').value)||10,
+      sku:document.getElementById('f-sku').value.trim()||generateSKU(document.getElementById('f-cat').value,Date.now()),
+      barcode:document.getElementById('f-barcode').value.trim(),
+      desc:document.getElementById('f-desc').value.trim(),
+    };
+    if(editingId){
+      if(capturedImg){data.img=await ProductService.uploadImage(capturedImg,editingId);}
+      await ProductService.update(editingId,data);Toast.success('Item updated');
+    }else{
+      const newId=await ProductService.add(data);
+      if(capturedImg){const url=await ProductService.uploadImage(capturedImg,newId);await ProductService.update(newId,{img:url});}
+      Toast.success('Item added to inventory');
+    }
+    closeItemModal();
+  }catch(e){Toast.error(e.message||'Save failed');}
+  finally{btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i>Save Item';}
+}
+
+async function deleteItem(id){
+  const p=allProducts.find(x=>x.id===id);
+  const ok=await confirmDialog(`Delete "${p?.name}"? This cannot be undone.`);
+  if(!ok)return;
+  await ProductService.remove(id);Toast.success('Item deleted');
+}
+
+// ── Stock Adjust ───────────────────────────────────────────
+function openStockModal(id){
+  selectedStockItem=allProducts.find(x=>x.id===id);if(!selectedStockItem)return;
+  document.getElementById('stock-item-name').textContent=selectedStockItem.name;
+  document.getElementById('current-stock-display').textContent=selectedStockItem.stock;
+  document.getElementById('adj-qty').value='';
+  document.getElementById('adj-reason').value='';
+  document.getElementById('adj-type').selectedIndex=0;
+  openModal('stock-modal');
+}
+async function applyStockAdjust(){
+  if(!selectedStockItem)return;
+  const type=document.getElementById('adj-type').value;
+  const qty=parseInt(document.getElementById('adj-qty').value)||0;
+  if(!qty){Toast.error('Enter a quantity');return;}
+  let newStock=selectedStockItem.stock;
+  if(type==='add')newStock+=qty;
+  else if(type==='remove')newStock=Math.max(0,newStock-qty);
+  else newStock=qty;
+  await ProductService.update(selectedStockItem.id,{stock:newStock});
+  closeModal('stock-modal');Toast.success('Stock updated to '+newStock);
+}
+
+// ── Image handling ─────────────────────────────────────────
+function handleImgUpload(input){
+  const f=input.files[0];if(!f)return;
+  const r=new FileReader();r.onload=e=>{setPreview(e.target.result);};r.readAsDataURL(f);
+}
+async function startCamera(){
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const v=document.getElementById('cam-stream');v.srcObject=camStream;v.style.display='block';
+    document.getElementById('cam-controls').style.display='flex';document.getElementById('upload-area').style.display='none';}
+  catch(e){Toast.error('Camera not available. Please upload an image.');}
+}
+function capturePhoto(){
+  const v=document.getElementById('cam-stream');const c=document.getElementById('snap-canvas');
+  c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  setPreview(c.toDataURL('image/jpeg',0.85));stopCamera();
+}
+function stopCamera(){
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+  document.getElementById('cam-stream').style.display='none';
+  document.getElementById('cam-controls').style.display='none';
+  if(!capturedImg)document.getElementById('upload-area').style.display='block';
+}
+function setPreview(dataUrl){
+  capturedImg=dataUrl;
+  document.getElementById('preview-img').src=dataUrl;document.getElementById('preview-img').style.display='block';
+  document.getElementById('upload-area').style.display='none';document.getElementById('img-actions').style.display='block';
+}
+function clearImage(){capturedImg=null;document.getElementById('preview-img').style.display='none';document.getElementById('preview-img').src='';document.getElementById('upload-area').style.display='block';document.getElementById('img-actions').style.display='none';}
+
+// ── Exports ────────────────────────────────────────────────
+function exportInventoryPDF(){Reports.exportInventoryPDF(allProducts);}
+function exportCSV(){
+  const rows=[['Name','Category','SKU','Barcode','Price','Stock','Status'],...allProducts.map(p=>[`"${p.name}"`,p.cat,p.sku||'',p.barcode||'',p.price,p.stock,p.stock===0?'Out':p.stock<(p.threshold||10)?'Low':'In Stock'])];
+  const csv=rows.map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='inventory_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+  Toast.success('CSV exported');
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));stopCamera();}});
+</script>
+</body>
+</html>
